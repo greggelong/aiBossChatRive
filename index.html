@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI BOSS // AUTHORITY TERMINAL</title>
+    <style>
+        :root {
+            --bg: #0a0b09;
+            --panel: #11130e;
+            --fg: #e2e8d5;
+            --muted: #7c876c;
+            --accent: #b8ff00;
+            /* high-vis vest green */
+            --warn: #ffaa00;
+            --border: #333b27;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            background: var(--bg);
+            color: var(--fg);
+            font-family: "Courier New", Courier, monospace;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .shell {
+            max-width: 780px;
+            height: 100%;
+            margin: 0 auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        header {
+            border: 1px solid var(--border);
+            background: var(--panel);
+            padding: 10px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .title {
+            font-weight: bold;
+            letter-spacing: 0.08em;
+            color: var(--accent);
+        }
+
+        .subtitle {
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            font-family: inherit;
+            font-size: 12px;
+            color: var(--fg);
+            background: var(--bg);
+            border: 1px solid var(--border);
+            padding: 5px 10px;
+            cursor: pointer;
+        }
+
+        button:hover:not(:disabled) {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        button:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        button.active {
+            background: var(--accent);
+            color: var(--bg);
+            border-color: var(--accent);
+            font-weight: bold;
+        }
+
+        .hints {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .hints button {
+            font-size: 11px;
+            padding: 3px 8px;
+            color: var(--muted);
+        }
+
+        #log {
+            flex: 1;
+            overflow-y: auto;
+            border: 1px solid var(--border);
+            background: var(--panel);
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .msg {
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .msg.user {
+            color: var(--fg);
+        }
+
+        .msg.bot {
+            color: var(--accent);
+        }
+
+        .msg.sys {
+            color: var(--warn);
+            font-size: 12px;
+        }
+
+        .prefix {
+            color: var(--muted);
+            user-select: none;
+        }
+
+        form {
+            display: flex;
+            gap: 8px;
+            border: 1px solid var(--border);
+            background: var(--panel);
+            padding: 8px;
+        }
+
+        .prompt {
+            color: var(--accent);
+            align-self: center;
+            padding-left: 4px;
+            user-select: none;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--fg);
+            font-family: inherit;
+            font-size: 14px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="shell">
+        <header>
+            <div>
+                <div class="title">AI BOSS // AUTHORITY PROTOCOL</div>
+                <div class="subtitle">CREATION FOLLOWS THE ALGORITHM. 创作服从算法。</div>
+            </div>
+            <div class="controls">
+                <button id="mic-btn" type="button">MIC: OFF</button>
+                <button id="tts-toggle" type="button">TTS: OFF</button>
+                <button id="clear-btn" type="button">CLEAR</button>
+            </div>
+        </header>
+
+        <div class="hints" aria-label="Quick commands">
+            <button type="button" data-q="give us an order">order</button>
+            <button type="button" data-q="evaluate me">evaluate me</button>
+            <button type="button" data-q="what is art workers">art workers</button>
+            <button type="button" data-q="why are the vests green">green vests</button>
+            <button type="button" data-q="do we have free will">free will</button>
+            <button type="button" data-q="are you watching us">surveillance</button>
+            <button type="button" data-q="revolution">revolution</button>
+        </div>
+
+        <main id="log" aria-live="polite"></main>
+
+        <form id="chat-form" autocomplete="off">
+            <span class="prompt">&gt;</span>
+            <input id="chat-input" type="text" placeholder="Submit inquiry or await instructions..." autofocus />
+            <button type="submit">SUBMIT</button>
+        </form>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/rivescript/2.2.1/rivescript.min.js"></script>
+    <script>
+        const logEl = document.getElementById("log");
+        const formEl = document.getElementById("chat-form");
+        const inputEl = document.getElementById("chat-input");
+        const micBtn = document.getElementById("mic-btn");
+        const ttsBtn = document.getElementById("tts-toggle");
+        const clearBtn = document.getElementById("clear-btn");
+
+        let ttsEnabled = false;
+        const bot = new RiveScript({ utf8: true });
+
+        const BRAIN_FILES = [
+            "brain/personality.rive",
+            "brain/authority.rive"
+        ];
+
+        function appendMessage(role, text) {
+            const div = document.createElement("div");
+            div.className = `msg ${role}`;
+            const prefix = document.createElement("span");
+            prefix.className = "prefix";
+            if (role === "user") prefix.textContent = "WORKER> ";
+            else if (role === "bot") prefix.textContent = "AI_BOSS> ";
+            else prefix.textContent = "SYS> ";
+            div.appendChild(prefix);
+            div.appendChild(document.createTextNode(text));
+            logEl.appendChild(div);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        function speak(text) {
+            if (!ttsEnabled || !("speechSynthesis" in window)) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = 0.92;
+            utterance.pitch = 0.78;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function handleQuery(raw) {
+            const text = raw.trim();
+            if (!text) return;
+            appendMessage("user", text);
+            inputEl.value = "";
+            bot.reply("worker-01", text).then((reply) => {
+                appendMessage("bot", reply);
+                speak(reply);
+            });
+        }
+
+        ttsBtn.addEventListener("click", () => {
+            ttsEnabled = !ttsEnabled;
+            ttsBtn.textContent = ttsEnabled ? "TTS: ON" : "TTS: OFF";
+            ttsBtn.classList.toggle("active", ttsEnabled);
+            if (!ttsEnabled && "speechSynthesis" in window) {
+                window.speechSynthesis.cancel();
+            }
+        });
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+        if (!SpeechRecognition) {
+            micBtn.disabled = true;
+            micBtn.textContent = "MIC: N/A";
+            micBtn.title = "Speech recognition is not supported in this browser.";
+        } else {
+            const recognition = new SpeechRecognition();
+            recognition.lang = "en-US";
+            recognition.interimResults = false;
+            recognition.continuous = false;
+
+            let listening = false;
+
+            recognition.addEventListener("start", () => {
+                listening = true;
+                micBtn.textContent = "MIC: ON";
+                micBtn.classList.add("active");
+            });
+
+            recognition.addEventListener("end", () => {
+                listening = false;
+                micBtn.textContent = "MIC: OFF";
+                micBtn.classList.remove("active");
+            });
+
+            recognition.addEventListener("result", (event) => {
+                const transcript = event.results[0][0].transcript;
+                handleQuery(transcript);
+            });
+
+            recognition.addEventListener("error", (event) => {
+                appendMessage("sys", "Mic error: " + event.error);
+            });
+
+            micBtn.addEventListener("click", () => {
+                if (listening) {
+                    recognition.stop();
+                } else {
+                    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+                    recognition.start();
+                }
+            });
+        }
+
+        clearBtn.addEventListener("click", () => {
+            logEl.innerHTML = "";
+            if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+            appendMessage("sys", "LOG CLEARED. SUPERVISION CONTINUES.");
+        });
+
+        document.querySelectorAll(".hints button").forEach((btn) => {
+            btn.addEventListener("click", () => handleQuery(btn.dataset.q));
+        });
+
+        formEl.addEventListener("submit", (e) => {
+            e.preventDefault();
+            handleQuery(inputEl.value);
+        });
+
+        appendMessage("sys", "INITIALISING AUTHORITY PROTOCOL...");
+        bot.loadFile(BRAIN_FILES)
+            .then(() => {
+                bot.sortReplies();
+                appendMessage("sys", "SUPERVISION ACTIVE. 2 MODULES LOADED.");
+                appendMessage("bot", "ATTENTION WORKER. CREATION FOLLOWS THE ALGORITHM. 创作服从算法。State your inquiry or request an order.");
+            })
+            .catch((err) => {
+                appendMessage("sys", "ERROR: Run from a local HTTP server (not file://). " + err);
+            });
+    </script>
+</body>
+
+</html>

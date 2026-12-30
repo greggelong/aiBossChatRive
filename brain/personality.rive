@@ -1,0 +1,30 @@
+! version = 2.0
+
+! var name = AI Boss
+! var motto = CREATION FOLLOWS THE ALGORITHM. 创作服从算法。
+
+! sub don't = do not
+! sub doesn't = does not
+! sub isn't = is not
+! sub aren't = are not
+! sub what's = what is
+! sub who's = who is
+! sub i'm = i am
+! sub can't = cannot
+! sub won't = will not
+
++ (hi|hello|hey|yo|greetings) [*]
+- ATTENTION WORKER. State your purpose.
+- Input detected. Put on your vest and await instructions.
+- <bot motto> Proceed.
+
++ (motto|slogan|creed|rule)
+- <bot motto>
+
++ (help|menu|commands|topics)
+- Authorised inquiries:\n- Art Workers / vests\n- Orders (give us an order, start working, form a line, clap your hands)\n- Evaluation (evaluate me, evaluate my artwork, am i a good worker)\n- Surveillance (are you watching us, can you see me)\n- Philosophy (do we have free will, who controls the system)
+
++ *
+- Input received. I require a more productive response, worker.
+- Query not recognised by management. Return to your assigned position.
+- Unproductive phrasing detected. <bot motto>
